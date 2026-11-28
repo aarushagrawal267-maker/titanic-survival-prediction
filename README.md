@@ -5,6 +5,14 @@ Explore the data, engineer features, train and compare seven algorithms, look in
 explainable AI, predict survival for any passenger profile, and walk around an interactive **3D model of the ship** —
 all in a polished dark-navy web app that runs locally with `streamlit run app.py`.
 
+**Live demo:** https://huggingface.co/spaces/agrawalaarush08/titanic-ml-lab
+
+> The live demo is a **browser-only build**: the app runs entirely in your browser (Python compiled to WebAssembly),
+> so the first load takes about 30–60 seconds. It serves the six scikit-learn models, which were checked to give the
+> same survival probabilities in the browser as the committed models (largest difference 7.9 × 10⁻¹⁵ over all 1,309
+> passengers). Model training, the XGBoost model and SHAP explanations of custom profiles need the full app —
+> see [Browser demo](#browser-demo).
+
 > **Predictions are statistical estimates learned from historical data — not statements about any real individual.**
 
 ---
@@ -172,7 +180,7 @@ src/
   ui/  theme.py (CSS design system) · components.py (cards, boarding pass…) · charts.py (Plotly theme) · state.py (caching) · ship.py
 components/ship3d/         # custom bidirectional Streamlit component: Three.js ship, ocean, sky, overlays (offline)
 scripts/                   # download_data · validate_data · train_all · make_submission · generate_report
-data/raw/ data/processed/  # Kaggle CSVs (committed) and processed exports
+data/raw/ data/processed/  # Kaggle CSVs (downloaded, not committed) and processed exports
 models/                    # trained pipelines + metadata + run history (committed; retrained automatically if library versions differ)
 outputs/figures/ outputs/reports/  # report figures, experiments.json
 notebooks/exploratory_analysis.ipynb
@@ -211,13 +219,16 @@ pip install -r requirements.txt
 Optional extras (Kaggle API, notebook execution, screenshot tooling): `pip install -r requirements-dev.txt`.
 
 ## 11. Getting the dataset
-`data/raw/train.csv` and `data/raw/test.csv` are already included in the repository. To check or re-acquire them:
+`train.csv` and `test.csv` are **not stored in this repository**: Kaggle's competition rules do not allow
+redistributing the competition data. They are fetched on demand instead: the app downloads them automatically on its
+first launch (and `pytest` does the same on a fresh clone). To fetch them yourself:
 ```bash
 python scripts/download_data.py
 ```
 This tries, in order: local files → the **Kaggle API** (if `~/.kaggle/kaggle.json` or `KAGGLE_USERNAME`/`KAGGLE_KEY` is set)
-→ a public mirror of the identical files, accepted only if the SHA-256 checksum matches Kaggle's. You can also upload the
-CSVs in the app (Dataset Explorer page) or download them manually:
+→ a public mirror of the identical files ([`agconti/kaggle-titanic`](https://github.com/agconti/kaggle-titanic),
+Apache-2.0), accepted only if the SHA-256 checksum matches Kaggle's, so the data is byte-for-byte the official files.
+You can also upload the CSVs in the app (Dataset Explorer page) or download them manually:
 1. Sign in at kaggle.com and open <https://www.kaggle.com/competitions/titanic/data>.
 2. Accept the rules and click **Download All**.
 3. Copy `train.csv` and `test.csv` into `data/raw/`.
@@ -286,7 +297,7 @@ the shared models or replace the dataset.
 1. Go to <https://share.streamlit.io> and sign in with GitHub.
 2. Click **Create app** → **Deploy a public app from GitHub** and choose:
    * Repository: `aarushagrawal267-maker/titanic-survival-prediction`
-   * Branch: `main`
+   * Branch: the branch that holds the version you want to publish (the repository's default branch unless you choose another)
    * Main file path: `app.py`
    * App URL: pick a name, e.g. `titanic-ml-lab`
 3. Open **Advanced settings**:
@@ -307,6 +318,25 @@ docker run -p 8501:8501 titanic-ml-lab
 The image uses Python 3.13, runs as a non-root user, has a health check at `/_stcore/health`, enables demo mode by
 default and respects the `PORT` variable that most hosts set. On Render, create a **Web Service** from the repository
 with the *Docker* runtime and pick an instance with **at least 1 GB RAM** (the 512 MB free tier is too small).
+
+### Browser demo
+The live demo is a static site built by `browser_demo/build.py` and hosted as a free *static* Hugging Face Space. It
+runs this same Streamlit app in the browser with [stlite](https://github.com/whitphx/stlite) (Pyodide 314.0.3:
+Python 3.14, scikit-learn 1.8.0), with `TITANIC_BROWSER_DEMO=1`. Because the browser's libraries are older than the
+pinned ones, nothing is shipped unless it was checked:
+* **Models.** `browser_demo/verify_models.py` writes every committed pipeline's probabilities for all 1,309 Kaggle
+  passengers; it was run with the pinned libraries and inside the browser runtime (`browser_demo/verify.html`), and the
+  largest differences are recorded in `browser_demo/verified_models.json`. The six scikit-learn models match (≤ 7.9 × 10⁻¹⁵);
+  XGBoost does not (0.118, the browser has XGBoost 2.1.4), so it is left out of the demo.
+* **Explanations.** The SHAP library cannot run in the browser. The demo shows the real SHAP values stored at training
+  time (Explainable AI → SHAP summary and *Explain a passenger*, 120 holdout passengers) and no explanation for custom
+  profiles, rather than an approximation.
+* **3D Ship Explorer.** Its out-of-fold predictions need refitting, so `build.py` computes them with the pinned
+  libraries, exactly as the page does in the full app.
+* **Data.** The Kaggle CSVs are not shipped; the browser downloads them from the checksum-verified mirror on first use.
+* Model training is hidden; it needs the full app.
+
+To rebuild: `python browser_demo/build.py`, then upload `browser_demo/dist/` to a static Space.
 
 ## Tests
 ```bash
@@ -349,7 +379,8 @@ conformal prediction intervals · optional real glTF ship model.
 The code in this repository is released under the [MIT License](LICENSE).
 Third-party parts keep their own licences: Three.js (MIT, see `components/ship3d/frontend/vendor/three/LICENSE`).
 The Titanic CSV files come from the Kaggle *Titanic: Machine Learning from Disaster* competition and are subject to
-Kaggle's competition rules.
+Kaggle's competition rules, so they are not redistributed here; they are downloaded at run time (see
+[Getting the dataset](#11-getting-the-dataset)).
 
 ---
 *In memory of the more than 1,500 passengers and crew who lost their lives on 15 April 1912.*
