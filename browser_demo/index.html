@@ -32,6 +32,20 @@
     </div>
   </div>
   <div id="root"></div>
+  <script>
+    // Streamlit's download button checks its file URL with a plain fetch() when it renders. Under stlite that URL
+    // (https://stlite.invalid/<page path>/media/...) is served by the in-browser kernel, and the click itself goes through the kernel,
+    // so only this pre-check would fail (and log an error). Answer just that pre-check; everything else is untouched.
+    (() => {
+      const realFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = typeof input === "string" ? input : (input && input.url) || "";
+        const method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
+        if (method === "GET" && url.startsWith("https://stlite.invalid/") && url.includes("/media/")) return Promise.resolve(new Response(null, { status: 200 }));
+        return realFetch(input, init);
+      };
+    })();
+  </script>
   <script type="module">
     import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@1.12.2/build/stlite.js";
     mount({
